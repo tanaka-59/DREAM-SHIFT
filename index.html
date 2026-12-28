@@ -64,6 +64,14 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #ending{display:none;text-align:center}
 .ending-title{font-size:28px;color:#e6caff}
 footer{text-align:center;color:#8f83a8;font-size:12px;margin-top:45px}
+
+body.nightmare{background:radial-gradient(ellipse at top,#401c32,#100b19 78%)}
+body.nightmare .panel{background:#281827ef;border-color:#9b405e;box-shadow:0 12px 35px #05020899}
+body.nightmare .art{background:linear-gradient(135deg,#642d48,#251426 65%,#100b19);filter:saturate(.7)}
+body.nightmare h2{color:#ffb5c8}
+body.nightmare .choice{background:#482337;border-color:#b65b78}
+body.nightmare #log{border-color:#ed668b;color:#ffc2d1}
+body.nightmare #meterFill{background:#ef557c!important}
 </style>
 </head>
 <body>
@@ -282,90 +290,125 @@ noa:{
 }
 };
 
+const nightmareScenes={
+mio:{
+ art:"🎡 🩸 🌑",
+ title:"閉園した遊園地",
+ story:"遊園地の灯りが一斉に消えた。止まっていた観覧車が、誰も乗せていないのに回り始める。ミオの声が遠くから響く。「帰ろうとしても無駄だよ。あの日から、ここはずっと閉園しているの」",
+ voice:"ミオ「どうして来てくれなかったの……？」",
+ escapeTitle:"最後の出口",
+ escapeStory:"出口の門が現れた。しかし門の向こうから、もう一人の子どもの声がする。ミオはあなたの袖をつかんだ。「あの子を置いていくの？ それとも、ここに残る？」",
+ escapeOptions:["ミオの手を取り、門へ走る","もう一人の声に返事をする","観覧車の暗いゴンドラへ向かう"],
+ bad:["閉園後の来園者","門は閉じ、遊園地の時計が再び止まった。ミオの姿は消え、あなたの足音だけが園内に響く。やがて入口の看板に、あなたの名前が刻まれた。","🎡"]
+},
+ren:{
+ art:"🌲 👁️ 🌫️",
+ title:"名前を呼ぶ森",
+ story:"木々の幹に、無数の目が浮かび上がる。霧の奥からレンではない声があなたを呼んだ。レンは後ずさる。「聞いちゃだめだ。あの声に返事をした人は、森から出られない」",
+ voice:"レン「君まで、僕を置いていくの？」",
+ escapeTitle:"霧の出口",
+ escapeStory:"森の出口に二つの影が立っている。一人はレン、もう一人は手紙に書かれていた人物のようだ。霧が足元まで迫る。どちらの声を信じる？",
+ escapeOptions:["レンと一緒に出口へ進む","もう一人の人物に手を伸ばす","霧の奥へ一人で進む"],
+ bad:["帰れない森","霧がすべてを覆い、出口は消えてしまった。レンの声も、もう聞こえない。木々の間に新しい名前が刻まれる。あなたがここに来たことを、森だけが覚えている。","🌲"]
+},
+noa:{
+ art:"🍬 👑 🕳️",
+ title:"甘い王国の裏側",
+ story:"キャンディの空がひび割れ、地面から黒いシロップがあふれ出す。住人たちは笑顔のまま動かなくなった。ノアの王冠から声がする。「笑顔をやめてはいけない。王国を守るために」",
+ voice:"ノア「お願い、私を一人にしないで……」",
+ escapeTitle:"最後のお茶会",
+ escapeStory:"王宮の扉が開き、外へ続く階段が現れた。けれどテーブルにはケーキが一切れ残っている。ノアはそれを見つめる。「これを置いていけば、みんなの笑顔は戻るのかな」",
+ escapeOptions:["ノアの手を取り、王宮を出る","ケーキを住人たちに分ける","王冠をかぶり、王座に座る"],
+ bad:["永遠のお茶会","時計の針が止まり、王国は永遠の夕食会に閉じ込められた。ノアは笑顔のまま王座に座っている。空いた席には、あなたの名前が書かれた招待状が置かれていた。","🍬"]
+}
+};
+
 let current=null,step=0,stability=75,score=0;
 let flags={};
 let investigated={},hintUsed=0,choiceHistory=[];
-let busy=false;
+let busy=false,nightmareActive=false,escapeResolved=false;
 
 function startDream(id){
  current=dreams[id];step=0;stability=75;score=0;
  flags={};investigated={};hintUsed=0;choiceHistory=[];
+ busy=false;nightmareActive=false;escapeResolved=false;
+ document.body.classList.remove("nightmare");
  document.getElementById("home").style.display="none";
  document.getElementById("ending").style.display="none";
  document.getElementById("game").style.display="block";
+ document.querySelector("#game > .panel").style.display="block";
  document.getElementById("status").style.display="block";
  document.getElementById("dreamName").textContent=current.name;
- updateMeter();
- renderScene();
+ updateMeter();renderScene();
 }
 
 function updateMeter(){
  document.getElementById("stability").textContent=stability;
  document.getElementById("meterFill").style.width=stability+"%";
- if(stability<30){
-  document.getElementById("meterFill").style.background="#ef6688";
- }else{
-  document.getElementById("meterFill").style.background="linear-gradient(90deg,#62d6c5,#c5a4ff)";
- }
+ document.getElementById("meterFill").style.background=(stability<=50||nightmareActive)?"#ef6688":"linear-gradient(90deg,#62d6c5,#c5a4ff)";
 }
 
 function renderScene(){
- const s=current.scenes[step];
- document.getElementById("chapter").textContent="第"+(step+1)+"章　／　全8章";
- document.getElementById("art").textContent=s[2];
- document.getElementById("sceneTitle").textContent=s[0];
- document.getElementById("story").textContent=s[1];
- document.getElementById("log").textContent=
-  step===0?"あなたは夢の世界に入り込んだ。ここでの選択が、夢の行方を変えていく。":"あなたの選択は、夢の奥深くに残っている……";
- const box=document.getElementById("choices");
- box.innerHTML="";
- current.choices[step][0].forEach((choice,i)=>{
-  const b=document.createElement("button");
-  b.className="choice";
-  b.innerHTML="<span>"+String.fromCharCode(65+i)+".</span> "+choice;
-  b.onclick=()=>makeChoice(i);
-  box.appendChild(b);
- });
+ if(step>=3 && stability<=50 && !nightmareActive)activateNightmare();
+ if(step>=8){if(nightmareActive)renderEscape();else finishDream();return;}
+ const s=current.scenes[step],id=getDreamId();
+ document.getElementById("chapter").textContent="第"+(step+1)+"章　／　全8章"+(nightmareActive?"　⚠ 悪夢":"");
+ document.getElementById("art").textContent=nightmareActive?nightmareScenes[id].art:s[2];
+ document.getElementById("sceneTitle").textContent=nightmareActive?nightmareScenes[id].title:s[0];
+ document.getElementById("story").textContent=nightmareActive&&step>=3?nightmareScenes[id].story+"\n\n"+nightmareScenes[id].voice:s[1];
+ document.getElementById("log").textContent=nightmareActive?"⚠ 悪夢が始まった。夢の世界があなたを閉じ込めようとしている……":step===0?"あなたは夢の世界に入り込んだ。ここでの選択が、夢の行方を変えていく。":"あなたの選択は、夢の奥深くに残っている……";
+ const box=document.getElementById("choices");box.innerHTML="";
+ current.choices[step][0].forEach((choice,i)=>{const b=document.createElement("button");b.className="choice";b.innerHTML="<span>"+String.fromCharCode(65+i)+".</span> "+choice;b.onclick=()=>makeChoice(i);box.appendChild(b);});
  document.getElementById("investigation").style.display="none";
 }
 
 function makeChoice(i){
- if(busy)return;
- busy=true;
- const options=current.choices[step][0];
- const dreamId=Object.keys(dreams).find(k=>dreams[k]===current);
- choiceHistory.push(i);
- flags["c"+step]=i;
-
- // 選択による変化。すぐには結果が分からないこともある。
- const effects=[
-  [2,0,-2],[1,2,-1],[0,-2,2],[2,-1,1],
-  [1,-2,2],[0,2,-1],[1,-2,2],[2,0,-2]
- ];
- const effect=effects[step][i];
- stability=Math.max(0,Math.min(100,stability+effect));
- score+=effect;
- updateMeter();
-
+ if(busy)return;busy=true;
+ const options=current.choices[step][0];choiceHistory.push(i);flags["c"+step]=i;
+ // 大きく回復:+10 / 少し回復:+7 / 少し低下:-7 / 大きく低下:-15
+ const effects=[[10,7,-15],[7,10,-7],[-7,-15,10],[10,-7,7],[7,-15,10],[-7,10,-7],[7,-15,10],[10,7,-15]];
+ const effect=effects[step][i];stability=Math.max(0,Math.min(100,stability+effect));score+=effect;updateMeter();
  let reaction="";
- if(step===1 && i===0)reaction="相手の表情が、ほんの少しだけ変わった。";
- if(step===3 && i===1)reaction="その言葉を聞いた瞬間、遠くで何かが崩れる音がした。";
- if(step===5 && i===2)reaction="相手は答えなかった。けれど、その沈黙には意味があるようだった。";
- if(stability<30)reaction+=" 夢の景色が大きく揺れ始めた。";
+ if(step===1&&i===0)reaction="相手の表情が、ほんの少しだけ変わった。";
+ if(step===3&&i===1)reaction="その言葉を聞いた瞬間、遠くで何かが崩れる音がした。";
+ if(step===5&&i===2)reaction="相手は答えなかった。けれど、その沈黙には意味があるようだった。";
+ if(stability<=50)reaction+=" 夢の安定度が50％以下になった。世界の様子がおかしい……";
  if(stability>85)reaction+=" 景色に、やわらかな光が戻ってきた。";
+ document.getElementById("log").textContent="あなたは「"+options[i]+"」を選んだ。（安定度 "+(effect>=0?"+":"")+effect+"） "+reaction;
+ document.querySelectorAll("#choices button").forEach(b=>b.disabled=true);
+ setTimeout(()=>{step++;busy=false;if(step>=8){if(stability<=50&&!nightmareActive)activateNightmare();if(nightmareActive)renderEscape();else finishDream();}else renderScene();},700);
+}
 
- document.getElementById("log").textContent=
-  "あなたは「"+options[i]+"」を選んだ。 "+reaction;
-
- const buttons=document.querySelectorAll("#choices button");
- buttons.forEach(b=>b.disabled=true);
-
- setTimeout(()=>{
-  step++;
-  busy=false;
-  if(step>=8)finishDream();
-  else renderScene();
- },700);
+function getDreamId(){return Object.keys(dreams).find(k=>dreams[k]===current);}
+function activateNightmare(){nightmareActive=true;document.body.classList.add("nightmare");updateMeter();}
+function renderEscape(){
+ const n=nightmareScenes[getDreamId()],panel=document.getElementById("investigation");
+ document.getElementById("game").style.display="block";
+ document.querySelector("#game > .panel").style.display="none";
+ panel.style.display="block";panel.innerHTML="";
+ const art=document.createElement("div");art.className="art";art.textContent=n.art;
+ const title=document.createElement("h2");title.textContent=n.escapeTitle;
+ const story=document.createElement("p");story.textContent=n.escapeStory+"\n\n【脱出イベント】選択によって結末が変わる。";
+ const choices=document.createElement("div");choices.className="choices";
+ n.escapeOptions.forEach((label,i)=>{const b=document.createElement("button");b.className="choice";b.textContent=String.fromCharCode(65+i)+". "+label;b.onclick=()=>resolveEscape(i);choices.appendChild(b);});
+ panel.append(art,title,story,choices);
+}
+function resolveEscape(choice){
+ if(escapeResolved)return;escapeResolved=true;
+ const investigatedCount=Object.keys(investigated).length;
+ // 3番目は危険な選択。1・2番目も調査2か所以上、安定度35以上が必要。
+ const escapeSuccess=choice!==2&&investigatedCount>=2&&stability>=35;
+ if(!escapeSuccess){
+  const bad=nightmareScenes[getDreamId()].bad;
+  document.getElementById("game").style.display="none";document.getElementById("ending").style.display="block";
+  document.getElementById("endingArt").textContent=bad[2];document.getElementById("endingTitle").textContent=bad[0];
+  document.getElementById("endingText").textContent=bad[1];
+  document.getElementById("endingExtra").textContent="悪夢から脱出できなかった。夢はあなたを閉じ込めてしまった。";
+  document.getElementById("status").style.display="none";document.body.classList.remove("nightmare");
+ }else{
+  document.getElementById("log").textContent="あなたは悪夢から脱出した。けれど、夢の中での選択は消えていない……";
+  finishDream();
+ }
 }
 
 function toggleInvestigation(){
@@ -414,10 +457,10 @@ function showJournal(){
 }
 
 function finishDream(){
+ document.body.classList.remove("nightmare");
  document.getElementById("game").style.display="none";
  document.getElementById("ending").style.display="block";
 
- // 8回の選択と安定度を合わせて結末を決める
  const first=choiceHistory.filter(x=>x===0).length;
  const second=choiceHistory.filter(x=>x===1).length;
  const third=choiceHistory.filter(x=>x===2).length;
@@ -428,7 +471,6 @@ function finishDream(){
  else if(second>=third)endingIndex=1;
  else endingIndex=2;
 
- // 安定度が高い場合は、極端に悪い結末になりにくい
  if(stability>=80 && endingIndex===1)endingIndex=2;
 
  const ending=current.endings[endingIndex];
@@ -447,6 +489,7 @@ function finishDream(){
 }
 
 function backHome(){
+ document.body.classList.remove("nightmare");
  document.getElementById("ending").style.display="none";
  document.getElementById("home").style.display="block";
  document.getElementById("status").style.display="none";
